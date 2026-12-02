@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #10111B;
+  --color-bg-secondary: #171927;
+  --color-panel: #1B1D2C;
+  --color-panel-elevated: #222538;
+  --color-border: #303348;
+  --color-accent-primary: #9B7CFF;
+  --color-accent-secondary: #5CE1D1;
+  --color-text-primary: #F3F2FA;
+  --color-text-muted: #A3A6BC;
+
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  background-color: #10111B;
+  color: #F3F2FA;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  html,
+  body,
+  #root {
+    overflow: hidden;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #10111B;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #303348;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #474C6B;
+}

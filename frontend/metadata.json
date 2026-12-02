@@ -1,0 +1,6 @@
+{
+  "name": "PathLab — Algorithm Learning Studio",
+  "description": "Interactive educational algorithm studio with step-by-step grid and graph visualization, side-by-side comparison arena, puzzle lab, practical scenarios, and 3D VRM virtual instructor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
