@@ -1,3 +1,4 @@
+import { ExecutionEventType } from './types';
 import type { AlgorithmId } from '../types/algorithm';
 import type { GridCoordinate } from '../types/grid';
 import type {
@@ -56,10 +57,28 @@ export function toJavaRequestDto(request: AlgorithmExecutionRequest): JavaExecut
   };
 }
 
-export function fromJavaResultDto(dto: JavaExecutionResultDto): SimulationRunResult {
+
+
+function fromJavaResultDto(dto: JavaSimulationResultDto): EngineExecutionResult {
+  const finalPath = Array.isArray(dto.finalPath) ? dto.finalPath : [];
+
   const normalizedEvents = Array.isArray(dto.events)
-    ? dto.events.map(normalizeExecutionEvent)
+    ? dto.events.map((event) => {
+        const normalized = normalizeExecutionEvent(event);
+
+        if (normalized.type === ExecutionEventType.PATH_FOUND) {
+          return {
+            ...normalized,
+            frontierSnapshot: finalPath,
+          };
+        }
+
+        return normalized;
+      })
     : [];
+
+  const metrics = dto.metrics;
+  const pathFound = dto.pathFound === true;
 
   return {
     runId: dto.runId,
@@ -67,34 +86,40 @@ export function fromJavaResultDto(dto: JavaExecutionResultDto): SimulationRunRes
     algorithmId: dto.algorithmId,
     status:
       dto.status ??
-      (dto.pathFound ? EngineExecutionStatus.COMPLETED : EngineExecutionStatus.NO_PATH),
+      (pathFound
+        ? EngineExecutionStatus.COMPLETED
+        : EngineExecutionStatus.NO_PATH),
     events: normalizedEvents,
-    finalPath: Array.isArray(dto.finalPath) ? dto.finalPath : [],
+    finalPath,
     metrics: {
-      nodesExplored: dto.metrics.nodesExplored,
-      frontierPeakSize: dto.metrics.frontierPeakSize,
-      pathLength: dto.metrics.pathLength,
-      totalCost: dto.metrics.totalCost,
+      nodesExplored: metrics?.nodesExplored ?? 0,
+      frontierPeakSize: metrics?.frontierPeakSize ?? 0,
+      pathLength: metrics?.pathLength ?? 0,
+      totalCost: metrics?.totalCost ?? 0,
       executionTimeMs:
-        typeof dto.metrics.executionTimeMs === 'number' ? dto.metrics.executionTimeMs : null,
-      totalSteps: dto.metrics.totalSteps ?? normalizedEvents.length,
-      memoryEstimateLabel: dto.metrics.memoryEstimateLabel ?? 'Reported by Java JVM',
+        typeof metrics?.executionTimeMs === 'number'
+          ? metrics.executionTimeMs
+          : null,
+      totalSteps: metrics?.totalSteps ?? normalizedEvents.length,
+      memoryEstimateLabel:
+        metrics?.memoryEstimateLabel ?? 'Reported by Java JVM',
     },
-    pathFound: Boolean(dto.pathFound),
+    pathFound,
     warnings: dto.warnings,
     error: dto.error,
   };
 }
 
+
+
 /**
- * Integration placeholder for the future Java OOP Algorithm Engine.
- * Does NOT fabricate mock results or pretend Java algorithms are connected;
- * communicates through JavaTransportClient when a local Java service is running.
+ * Executes algorithms through the real Java OOP backend
+ * using JavaTransportClient.
  */
 export class JavaExecutionEngine implements IAlgorithmExecutionEngine {
   readonly id = EngineProviderId.JAVA;
   readonly source = EngineProviderId.JAVA;
-  readonly label = 'Java OOP Algorithm Engine (Integration Placeholder)';
+  readonly label = 'Java OOP Algorithm Engine';
   readonly isMock = false;
 
   private readonly transport: JavaTransportClient;
@@ -213,22 +238,32 @@ export class JavaExecutionEngine implements IAlgorithmExecutionEngine {
       callbacks?.onStatusChange?.(result.status);
       return result;
     } catch (err) {
-      const details: ExecutionErrorDetails = isExecutionError(err)
-        ? err
-        : {
-            code: ExecutionErrorCode.ENGINE_UNAVAILABLE,
-            message:
-              err instanceof Error
-                ? err.message
-                : 'Java execution engine is not connected.',
-            recoverable: true,
-          };
+      
+const details: ExecutionErrorDetails = callbacks?.signal?.aborted
+  ? {
+      code: ExecutionErrorCode.EXECUTION_CANCELLED,
+      message: 'Java execution was cancelled.',
+      recoverable: true,
+    }
+  : isExecutionError(err)
+    ? err
+    : {
+        code: ExecutionErrorCode.ENGINE_UNAVAILABLE,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Java execution engine is not connected.',
+        recoverable: true,
+      };
+
       callbacks?.onStatusChange?.(
         details.code === ExecutionErrorCode.EXECUTION_CANCELLED
           ? EngineExecutionStatus.CANCELLED
           : EngineExecutionStatus.ERROR,
       );
-      throw new Error(details.message);
+      const executionError = new Error(details.message) as Error & ExecutionErrorDetails;
+      Object.assign(executionError, details);
+      throw executionError;
     } finally {
       unsubscribeStream();
     }
